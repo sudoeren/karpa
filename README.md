@@ -24,22 +24,20 @@
   <a href="#build-from-source">Build from Source</a>
 </p>
 
-Karpa is a privacy-first AI translator that runs entirely on your machine.
-Your data never leaves your device. No cloud, no tracking, no compromises.
+Karpa is a desktop translator for Linux, Windows and macOS. It translates with an
+AI model you choose. Run one with LM Studio or Ollama and your text never leaves
+your computer, or connect a cloud provider with your own key. The engine is
+written in Rust.
 
 <p align="center">
-  <img src="karpa.gif" alt="Karpa demo" />
-</p>
-
-<p align="center">
-  Supports LM Studio, Ollama, OpenAI, Anthropic, Google Gemini and OpenRouter.
+  <img src="screenshot.png" alt="Karpa translating a Turkish sentence into English" />
 </p>
 
 ---
 
 ## Documentation
 
-Full documentation is available at **https://karpa.erencakar.com/docs** - guides, provider setup (LM Studio, Ollama, OpenAI, Anthropic, Gemini, OpenRouter), and troubleshooting.
+Guides, provider setup and troubleshooting: **https://karpa.erencakar.com/docs**
 
 ---
 
@@ -47,14 +45,15 @@ Full documentation is available at **https://karpa.erencakar.com/docs** - guides
 
 | Feature | Description |
 |---|---|
-| **Complete Privacy** | All translations happen locally. No data is ever sent to external servers. |
-| **Desktop App** | Native Windows app built with Tauri. No browser needed. |
-| **Multi-Language Support** | Translate between 12+ languages including English, Turkish, Spanish, French, German, Italian, Portuguese, Russian, Japanese, Chinese, Korean, and Arabic. |
-| **Text & File Translation** | Translate plain text or upload files (`.txt`, `.md`, `.json`, `.csv`, `.srt`, and more). |
-| **Translation Tones** | Choose from Standard, Formal, Casual, or Technical tones to match your context. |
-| **History & Favorites** | Automatically save your translation history and star your favorite translations. |
-| **Beautiful UI** | Modern, responsive design with dark mode support and smooth animations. |
-| **Text-to-Speech** | Listen to translations with built-in TTS support for multiple languages. |
+| **Local first** | With a local model, text stays on your device. The badge next to the Translate button always says where it goes. No account, no telemetry. |
+| **Live output** | The translation appears as the model writes it. Stop it at any time. |
+| **Files that keep their structure** | In subtitles (`.srt`, `.vtt`), `.json` and `.csv`, only the text is sent to the model, so timestamps, keys and columns can't break. Markdown, HTML, code and plain text work too. |
+| **Glossary** | Names and terms are always translated your way. |
+| **Tone and rewording** | Standard, formal, casual, technical or concise. Not quite right? Ask for a different wording. |
+| **Quick translate** | Copy text anywhere, press a shortcut, and Karpa opens with the translation. |
+| **27 languages** | Offline language detection, and an interface in English, Turkish, German, French and Spanish. |
+| **History and favorites** | Searchable, and stored only on your device. |
+| **Safe keys** | API keys are kept in your system's keychain. |
 
 ---
 
@@ -70,7 +69,7 @@ Pick one of the supported providers:
 <a id="download"></a>
 ### Desktop App
 
-**Latest version: v1.3.12** - Get Karpa for your platform from **[GitHub Releases](https://github.com/sudoeren/karpa/releases)**. Open the latest release and download the file for your OS:
+Get Karpa for your platform from **[GitHub Releases](https://github.com/sudoeren/karpa/releases)**. Open the latest release and download the file for your OS:
 
 | Platform | File | How to install |
 |----------|------|----------------|
@@ -82,27 +81,31 @@ Tip: You can also find all past versions and checksums on the Releases page. No 
 
 ## Usage
 
-### Text Translation
+On first launch Karpa looks for LM Studio and Ollama on your computer and connects
+to what it finds. Type or paste text, or drop a file on the window, then press
+`Ctrl+Enter`.
 
-1. Select source language (or Auto Detect)
-2. Select target language
-3. Choose translation tone (optional)
-4. Enter text
-5. Press `Ctrl+Enter` or click **Translate**
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Enter` | Translate |
+| `Esc` | Stop |
+| `Ctrl+Shift+C` | Copy the translation |
+| `Ctrl+Shift+S` | Swap languages |
+| `Ctrl+Shift+L` | Switch light and dark |
+| `Ctrl+1` to `Ctrl+4` | Translate, History, Favorites, Settings |
+| `Ctrl+/` | Show all shortcuts |
 
-### File Translation
+On macOS, use `⌘` instead of `Ctrl`.
 
-1. Switch to **File** mode
-2. Upload a text file
-3. Select target language
-4. Click **Translate**
-5. Download the translated file
+### Quick translate
 
-### Keyboard Shortcuts
+Turn it on in Settings, then copy text in any app and press `Ctrl+Alt+K`. Wayland
+does not let apps claim global keys, so there you bind this command to a key in
+your desktop's keyboard settings instead:
 
-| Shortcut     | Action           |
-| ------------ | ---------------- |
-| `Ctrl+Enter` | Translate        |
+```bash
+karpa --clipboard
+```
 
 ---
 
@@ -120,7 +123,18 @@ npm run desktop:build      # Windows → .exe/.msi | macOS → .dmg | Linux → 
 npm run desktop:dev        # Dev mode with hot reload
 ```
 
-**Docker:**
+You need Node.js 20 or newer, Rust, and [Tauri's system
+packages](https://v2.tauri.app/start/prerequisites/).
+
+**Tests:**
+```bash
+npm test               # frontend
+npm run test:rust      # translation engine
+```
+
+**Docker:** a browser version for self-hosting. It uses a smaller engine that
+treats every file as plain text, and the model server must allow cross-origin
+requests.
 ```bash
 docker compose up -d
 # or
@@ -133,28 +147,15 @@ docker run -p 7250:7250 ghcr.io/sudoeren/karpa:latest
 
 ```
 karpa/
-├── src/
-│   ├── app/                    # Next.js App Router
-│   │   ├── page.tsx            # Main translator
-│   │   ├── history/            # Translation history
-│   │   ├── favorites/          # Saved translations
-│   │   └── settings/           # App settings (incl. About)
-│   ├── components/             # React components
-│   ├── contexts/               # React contexts
-│   ├── hooks/                  # Custom hooks
-│   └── lib/                    # Utilities & providers
-│       ├── providers.ts        # LLM provider configs
-│       ├── client-translate.ts # Client-side translation
-│       ├── client-test-connection.ts
-│       └── client-models.ts
-├── public/                     # Static assets
-├── src-tauri/                  # Tauri desktop app
-│   ├── src/                    # Rust source
-│   ├── icons/                  # App icons
-│   ├── Cargo.toml
-│   └── tauri.conf.json
-├── Dockerfile
-└── docker-compose.yml
+├── src-tauri/
+│   ├── core/          # karpa-core: the translation engine, free of any UI
+│   │   ├── src/       #   providers, streaming, documents, prompts, cleanup
+│   │   └── tests/     #   end-to-end tests against a scripted server
+│   └── src/           # Desktop shell: commands, keychain, quick translate
+└── src/
+    ├── app/           # Pages (Next.js, exported as static files)
+    ├── components/    # Interface
+    └── lib/           # State, settings, engine bridge, UI strings
 ```
 
 ---
@@ -175,7 +176,7 @@ Run the script inside the karpa folder:
 uninstall.bat           # Windows
 ```
 
-Clear browser data (history, settings, API key) manually from Settings → Data.
+To remove your history, settings and API keys, use **Settings → Your data → Erase everything** before uninstalling.
 
 ---
 

@@ -1,111 +1,57 @@
 # AGENTS.md
 
-Repo-specific notes for OpenCode sessions working in `karpa`.
+Notes for coding agents working in `karpa`.
 
 ## What this project is
-A privacy-first, browser-based AI translator. The Next.js app runs in the user's
-browser; the `/api/translate` route talks to a local LLM server (LM Studio by
-default; Ollama / OpenAI / Anthropic / Gemini / custom are also supported). The
-headline invariant is that **nothing leaves the user's machine** unless they
-configure a non-local provider — any change that breaks that promise is
-almost certainly out of scope. No analytics, no remote fonts/CDNs, no
-phone-home.
+A desktop AI translator (Tauri 2) for Linux, Windows and macOS. The invariant:
+**text goes only to the engine the user configured**, and with a local engine it
+never leaves their machine. No analytics, remote fonts, CDNs or phone-home.
 
-## Stack & layout
-- Next.js 16 App Router, React 19, TypeScript strict, Tailwind v4, shadcn/ui
-  (new-york style, neutral base, lucide icons). Aliases: `@/*` → `./src/*`
-  (see `tsconfig.json` and `components.json`).
-- `src/app/` — routes (`page.tsx`, `history/`, `favorites/`, `settings/`,
-  `about/`) and the three API routes under `src/app/api/`.
-- `src/lib/providers.ts` — single source of truth for the LLM provider
-  matrix (URL building, headers, request body, response extraction, model
-  listing). New providers go here.
-- `src/lib/utils.ts` — pure helpers used by the translate pipeline
-  (`splitIntoChunks`, `cleanTranslation`, `cn`). Add `*.test.ts` next to
-  new pure functions.
-- `src/lib/url-validation.ts` — currently just `stripTrailingSlash`; URL
-  allow-listing lives inline in the API routes (see Security below).
-- `src/components/ui/` — shadcn primitives; add new ones via the shadcn CLI
-  rather than hand-rolling.
-- `src/contexts/`, `src/hooks/` — `language-context`, `onboarding-context`,
-  `use-mobile`, `use-tts`.
+## Layout
+- `src-tauri/core/` is `karpa-core`, the translation engine: providers, SSE
+  streaming, chunking, structured documents, prompts, output cleanup. No UI and
+  no Tauri dependency. **Translation behavior belongs here.**
+- `src-tauri/src/` is the thin desktop shell: `commands.rs` (IPC), `secrets.rs`
+  (system keychain), `quick.rs` (global shortcut and `--clipboard`).
+- `src/lib/engine.ts` is the only bridge to Rust. In a plain browser (the Docker
+  image) it falls back to `browser-engine.ts`, a deliberately smaller engine.
+- `src/lib/{prefs,translator,history,engine-status}.ts` are small stores outside
+  React (`store.ts`), so state survives navigation.
+- `src/lib/translations.ts` holds every UI string. A key must exist in all five
+  languages; types and a test enforce it.
+- `src/components/ui/` are shadcn primitives; add new ones with the shadcn CLI.
+- Next.js 16 is exported as static files (`output: "export"`): no API routes and
+  no server code.
 
 ## Commands
-Package manager is npm. No Makefile / task runner.
+- `npm run desktop:dev` / `npm run desktop:build`: the app / the installers.
+- `npm run lint`, `npm run typecheck`, `npm test`: frontend checks.
+- `npm run test:rust`: all Rust tests. In `src-tauri`, also run
+  `cargo fmt --all` and `cargo clippy --workspace --all-targets`.
+- Compiling the shell needs an `out/` folder; run `npm run build` once.
 
-- `npm run dev` — `next dev -p 7250` on :7250.
-- `npm run build` — `next build`. Produces standalone output (see
-  `next.config.ts`) used by the Dockerfile.
-- `npm run start` — run the production build.
-- `npm run lint` — `eslint` (uses `eslint-config-next` core-web-vitals +
-  typescript; ignores `.next/`, `out/`, `build/`, `next-env.d.ts`,
-  `website/`).
-- `npm test` — `vitest run` (one-shot). **No vitest config file**; tests
-  resolve with defaults, so any new test must use plain `import` syntax and
-  live next to the code as `*.test.ts`.
-- `npm run test:watch` — vitest watch mode.
-- `npx vitest path/to/file.test.ts` — run a single test file.
-- **There is no `typecheck` script.** Run `npx tsc --noEmit` manually if you
-  need a full type pass; CI does not run it.
+CI runs all of this, with Rust on Linux, Windows and macOS.
 
-## CI gates (`.github/workflows/ci.yml`)
-Three jobs on Node 20: `lint` and `test` run in parallel, then `build`
-(`needs: [lint, test]`). PR template requires the author to tick all three
-locally. Other workflows: `codeql.yml` (weekly + on PR), `docker-publish.yml`
-(pushes to `ghcr.io` on `main` and `v*.*.*` tags), `release-drafter.yml`
-(consumes Conventional Commits).
+## Rules that are easy to break
+- **Keys never reach the web view.** `has_key` answers yes or no; the shell adds
+  the key to a request itself. Keep `EngineConfig`'s `Debug` redacted.
+- **`EngineConfig::base` is the address check.** Cloud providers are pinned to
+  their official host, LM Studio and Ollama to local addresses. Redirects are off.
+- **The CSP allows no outbound connections.** All traffic goes through Rust.
+- `clean` and `strip_*` in `text.rs` compare with the source before removing
+  anything. A rule that looks at the output alone will delete real text.
+- `Document` pieces must concatenate back to the original file. Add a format to
+  the round-trip test when you add one.
+- `ErrorCode` in Rust and `engine-types.ts` must match, as must the strings in
+  `errors.ts`.
+- `dragDropEnabled: false` in `tauri.conf.json` is what makes file drops reach
+  the page.
+- `native-tls` is used so Windows and macOS builds need no C toolchain.
+- npm `@tauri-apps/*` plugins must share the minor version of their crates.
+- Tailwind v4 has no JS config; tokens are in `src/app/globals.css`.
+- The version lives in `package.json`, `src-tauri/tauri.conf.json` and both
+  `Cargo.toml` files.
 
-## Commit & branch conventions
-Conventional Commits are required — Release Drafter reads them. Allowed
-types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `ci`,
-`perf`, `build`. Branches: `type/short-description` from `main` (e.g.
-`feat/italian-tone`, `fix/history-crash`).
-
-## Security: SSRF pattern in API routes
-`src/app/api/translate/route.ts`, `api/test-connection/route.ts`, and
-`api/models/route.ts` all share a deliberate pattern: the request body
-contains a user-supplied `url`, but the code **validates it for shape/host
-and then fetches a hardcoded default**. This is intentional — using the
-user URL directly in `fetch()` would trigger CodeQL's SSRF taint flow. If
-you refactor these routes, **do not** inline the user URL into the
-outbound `fetch()`; keep the allow-list + hardcoded-fetch pattern. Local
-providers must hit loopback / `*.local` / RFC1918 ranges (see
-`validateUrl` in `test-connection/route.ts`). Cloud providers
-(`openai`/`anthropic`/`gemini`) are pinned to their canonical hostnames.
-
-## Docker gotchas
-- `next.config.ts` sets `output: "standalone"`; the Dockerfile copies
-  `.next/standalone` and `.next/static`. Don't remove that.
-- The default `LM_STUDIO_URL` baked into the image is
-  `http://host.docker.internal:1234/...`. `docker-compose.yml` adds
-  `extra_hosts: ["host.docker.internal:host-gateway"]` to make that
-  resolve on Linux. If you run on Linux without Docker Desktop you'll need
-  this extra_hosts entry.
-- `NEXT_TELEMETRY_DISABLED=1` is set in the Dockerfile to silence Next's
-  telemetry; keep it.
-
-## Environment variables
-There is **no `.env.local.example` in the repo** — variables are documented
-in `README.md` § Configuration. Server-side keys: `LLM_PROVIDER`,
-`LLM_API_KEY`, `LLM_MODEL`, `LLM_TEMPERATURE`, `LM_STUDIO_API_URL`,
-`LM_STUDIO_MODEL`, `LM_STUDIO_TEMPERATURE`, `OLLAMA_API_URL`,
-`CUSTOM_API_URL`. The client can also send per-request `provider`, `apiKey`,
-`model`, `temperature` from Settings (stored in localStorage by
-`src/app/settings/page.tsx`).
-
-## Things that are easy to get wrong
-- `splitIntoChunks` has a `preserveFormatting` flag that changes split
-  behavior — pass `true` when chunking text where paragraph breaks matter
-  (e.g. markdown); the default is fine for plain prose.
-- Translation retries: 3 attempts with `1000 * (attempt + 1)` ms backoff,
-  120s per-chunk timeout. `AbortError` is treated as a client-visible 504
-  (short-text guidance) and is not retried.
-- Tailwind v4 has **no** `tailwind.config.{js,ts}`; the config block in
-  `components.json` points at an empty string and styling lives in
-  `src/app/globals.css` via CSS variables. Don't reintroduce a JS config.
-- `package.json` has an `overrides` and a `pnpm.overrides` block pinning
-  `postcss`. If you switch to pnpm, the override still applies; if you
-  switch to yarn, you may need to port it.
-- Layout uses `next/font/google` for Geist fonts. Remote font loading is
-  restricted on privacy grounds, so this is a known tension — don't "fix"
-  it by adding more remote fonts, and don't add a third-party font CDN.
+## Commits
+Conventional Commits; Release Drafter reads them. Types: `feat`, `fix`, `docs`,
+`style`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`.

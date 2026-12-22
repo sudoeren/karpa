@@ -88,7 +88,28 @@ pub fn clean(output: &str, source: &str) -> String {
     text = strip_fence(text, source);
     text = strip_trailing_note(text, source);
     text = strip_quotes(text, source);
-    text.trim().to_owned()
+    match_layout(text.trim(), source)
+}
+
+/// Small models tend to drop blank lines. When the lines still correspond one
+/// to one, put the source's own line breaks and indentation back.
+fn match_layout(text: &str, source: &str) -> String {
+    let filled = |s: &str| s.lines().filter(|line| !line.trim().is_empty()).count();
+    if filled(text) != filled(source) {
+        return text.to_owned();
+    }
+    let mut translated = text.lines().filter(|line| !line.trim().is_empty());
+    let mut out = String::with_capacity(text.len());
+    for line in source.split_inclusive('\n') {
+        let content = line.trim_end();
+        if !content.is_empty() {
+            let indent = &content[..content.len() - content.trim_start().len()];
+            out.push_str(indent);
+            out.push_str(translated.next().unwrap_or_default().trim());
+        }
+        out.push_str(&line[content.len()..]);
+    }
+    out
 }
 
 fn strip_preamble<'a>(text: &'a str, source: &str) -> &'a str {
@@ -242,6 +263,13 @@ mod tests {
         assert_eq!(visible("<think>hmm"), "");
         assert_eq!(visible("<think>hmm</think>\n\nMerhaba"), "Merhaba");
         assert_eq!(visible("<b>kalın</b>"), "<b>kalın</b>");
+    }
+
+    #[test]
+    fn restores_blank_lines_and_indentation() {
+        assert_eq!(clean("Bir\nİki\nÜç", "One\n\n  Two\nThree"), "Bir\n\n  İki\nÜç");
+        // Different line counts: trust the model.
+        assert_eq!(clean("Bir\nİki", "One. Two"), "Bir\nİki");
     }
 
     #[test]

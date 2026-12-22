@@ -19,6 +19,7 @@ import { EngineBadge } from "@/components/engine-badge"
 import { IconButton } from "@/components/icon-button"
 import { LanguagePicker } from "@/components/language-picker"
 import { MarkdownViewer } from "@/components/markdown-viewer"
+import { NativeSelect } from "@/components/native-select"
 import { Segmented } from "@/components/segmented"
 import { Button } from "@/components/ui/button"
 import { useTTS } from "@/hooks/use-tts"
@@ -162,18 +163,18 @@ export function Translator() {
           options={TONES.map((value) => ({ value, label: t[value] }))}
           onChange={(value) => changeTarget({ tone: value })}
         />
-        <select
+        <NativeSelect
           aria-label={t.tone}
           value={tone}
           onChange={(event) => changeTarget({ tone: event.target.value as typeof tone })}
-          className="bg-muted focus-visible:ring-ring h-9 rounded-lg px-3 text-[13px] font-medium outline-none focus-visible:ring-2 lg:hidden"
+          className="lg:hidden"
         >
           {TONES.map((value) => (
             <option key={value} value={value}>
               {t[value]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <div className="flex min-w-0 items-center gap-2">
           <EngineBadge />
           {busy ? (

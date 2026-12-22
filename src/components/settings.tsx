@@ -9,6 +9,7 @@ import { EngineForm } from "@/components/engine-form"
 import { IconButton } from "@/components/icon-button"
 import { Keys } from "@/components/keyboard-shortcuts"
 import { Logo } from "@/components/logo"
+import { NativeSelect } from "@/components/native-select"
 import { Segmented } from "@/components/segmented"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -221,18 +222,17 @@ function Appearance() {
 
 export function InterfaceLanguageSelect({ value, label }: { value: string; label: string }) {
   return (
-    <select
+    <NativeSelect
       aria-label={label}
       value={value}
       onChange={(event) => prefs.set({ language: event.target.value as (typeof INTERFACE_LANGUAGES)[number]["code"] })}
-      className="bg-muted focus-visible:ring-ring h-9 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-2"
     >
       {INTERFACE_LANGUAGES.map((option) => (
         <option key={option.code} value={option.code}>
           {option.name}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   )
 }
 
