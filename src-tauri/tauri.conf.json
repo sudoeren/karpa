@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Karpa",
-  "version": "1.3.12",
+  "version": "2.0.0",
   "identifier": "app.karpa.translator",
   "build": {
     "frontendDist": "../out",
@@ -13,13 +13,14 @@
     "windows": [
       {
         "title": "Karpa",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 820,
-        "minHeight": 600,
+        "width": 1160,
+        "height": 760,
+        "minWidth": 480,
+        "minHeight": 520,
         "resizable": true,
         "fullscreen": false,
-        "center": true
+        "center": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -35,6 +36,10 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "shortDescription": "Private AI translation on your own machine",
+    "copyright": "Eren Cakar",
+    "license": "MIT"
   }
 }
