@@ -142,6 +142,10 @@ impl EngineConfig {
         })
     }
 
+    pub(crate) fn lm_studio_models_url(&self) -> Result<String> {
+        self.endpoint("/api/v0/models")
+    }
+
     pub fn chat_url(&self) -> Result<String> {
         match self.provider {
             Provider::Anthropic => self.endpoint("/v1/messages"),
@@ -278,7 +282,8 @@ impl EngineConfig {
         Ok(items)
     }
 
-    /// Model ids that can plausibly translate, in the provider's order.
+    /// Model ids that can plausibly translate. Models already in memory come
+    /// first, otherwise the provider's order is kept.
     pub fn parse_models(&self, payload: &Value) -> Vec<String> {
         const NOT_CHAT: &[&str] = &[
             "embed",
@@ -294,8 +299,10 @@ impl EngineConfig {
             "rerank",
         ];
         let list = payload.get("data").or_else(|| payload.get("models"));
-        array(list)
-            .iter()
+        let mut models: Vec<&Value> = array(list).iter().collect();
+        models.sort_by_key(|model| model.get("state").is_none_or(|state| state != "loaded"));
+        models
+            .into_iter()
             .filter(|model| {
                 // Gemini says what each model can do; trust it when present.
                 let methods = array(model.get("supportedGenerationMethods"));
@@ -480,6 +487,10 @@ mod tests {
         assert_eq!(models, ["gpt-x"]);
         let ollama = config(Provider::Ollama, "");
         assert_eq!(ollama.parse_models(&json!({"models":[{"name":"gemma:2b"}]})), ["gemma:2b"]);
+        let lmstudio = config(Provider::LmStudio, "");
+        let models = lmstudio.parse_models(&json!({"data":[
+            {"id":"big","state":"not-loaded"},{"id":"small","state":"loaded"}]}));
+        assert_eq!(models, ["small", "big"]);
         let gemini = config(Provider::Gemini, "");
         assert_eq!(
             gemini.parse_models(&json!({"models":[

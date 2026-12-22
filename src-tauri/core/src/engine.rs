@@ -293,10 +293,22 @@ pub async fn list_models(config: &EngineConfig) -> Result<Vec<String>> {
     if config.provider.is_cloud() && config.headers().iter().all(|(name, _)| !is_key_header(name)) {
         return Err(Error::new(ErrorCode::MissingKey, "An API key is required"));
     }
-    let request = client(config).get(config.models_url()?).timeout(PROBE_TIMEOUT);
+    // LM Studio's own API also tells which model is already in memory.
+    if config.provider == Provider::LmStudio {
+        if let Ok(payload) = get_json(config, config.lm_studio_models_url()?).await {
+            let models = config.parse_models(&payload);
+            if !models.is_empty() {
+                return Ok(models);
+            }
+        }
+    }
+    Ok(config.parse_models(&get_json(config, config.models_url()?).await?))
+}
+
+async fn get_json(config: &EngineConfig, url: String) -> Result<Value> {
+    let request = client(config).get(url).timeout(PROBE_TIMEOUT);
     let response = check(with_headers(request, config).send().await?).await?;
-    let payload: Value = response.json().await?;
-    Ok(config.parse_models(&payload))
+    Ok(response.json().await?)
 }
 
 fn is_key_header(name: &str) -> bool {

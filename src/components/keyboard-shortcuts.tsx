@@ -1,78 +1,81 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTheme } from "next-themes"
 import { useRouter } from "next/navigation"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Keyboard } from "@phosphor-icons/react"
-import { useLanguage } from "@/contexts/language-context"
+import { useTheme } from "next-themes"
+import { toast } from "sonner"
+import { NAV } from "@/components/app-shell"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useLanguage } from "@/lib/prefs"
+import { cancelTranslation, copyOutput, startTranslation, swapLanguages, translator } from "@/lib/translator"
+
+const MOD = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘" : "Ctrl"
+
+export function Keys({ children }: { children: string }) {
+  return (
+    <kbd className="bg-muted text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap">
+      {children.replace("Mod", MOD)}
+    </kbd>
+  )
+}
 
 export function KeyboardShortcuts() {
   const [open, setOpen] = useState(false)
   const router = useRouter()
-  const { setTheme, theme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const { t } = useLanguage()
 
   useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.key === "?" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setOpen((open) => !open)
+    const onKeyDown = async (event: KeyboardEvent) => {
+      if (event.key === "Escape" && translator.get().busy) return cancelTranslation()
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+      const key = event.key.toLowerCase()
+      const run = (action: () => void) => {
+        event.preventDefault()
+        action()
       }
-      
-      if (e.key === "," && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        router.push("/settings")
+      if (key === "enter") return run(() => void startTranslation())
+      if (key === ",") return run(() => router.push("/settings"))
+      if (key === "/" || key === "?") return run(() => setOpen((value) => !value))
+      if (event.shiftKey && key === "s") return run(swapLanguages)
+      if (event.shiftKey && key === "l") return run(() => setTheme(resolvedTheme === "dark" ? "light" : "dark"))
+      if (event.shiftKey && key === "c" && translator.get().output) {
+        event.preventDefault()
+        if (await copyOutput()) toast.success(t.copied)
+        return
       }
-
-      if (e.key === "d" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setTheme(theme === "dark" ? "light" : "dark")
-      }
+      const page = NAV[Number(key) - 1]
+      if (!event.shiftKey && page) run(() => router.push(page.href))
     }
-
-    document.addEventListener("keydown", down)
-    return () => document.removeEventListener("keydown", down)
-  }, [router, setTheme, theme])
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [router, resolvedTheme, setTheme, t])
 
   const shortcuts = [
-    { key: "Ctrl + Enter", action: t.keyboard.translate },
-    { key: "Ctrl + ,", action: t.keyboard.settings },
-    { key: "Ctrl + D", action: t.keyboard.theme },
-    { key: "Ctrl + ?", action: t.keyboard.shortcuts },
+    ["Mod Enter", t.translate],
+    ["Esc", t.stop],
+    ["Mod Shift C", t.copyTranslation],
+    ["Mod Shift S", t.swap],
+    ["Mod Shift L", t.toggleTheme],
+    ["Mod 1–4", `${t.translate}, ${t.history}, ${t.favorites}, ${t.settings}`],
+    ["Mod /", t.shortcuts],
   ]
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Keyboard className="size-5" />
-            {t.keyboard.title}
-          </DialogTitle>
-          <DialogDescription>
-            {t.keyboard.desc}
-          </DialogDescription>
+          <DialogTitle className="font-display">{t.shortcuts}</DialogTitle>
+          <DialogDescription className="sr-only">{t.shortcuts}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          {shortcuts.map((shortcut) => (
-            <div
-              key={shortcut.key}
-              className="flex items-center justify-between p-2 rounded-lg border bg-muted/50"
-            >
-              <span className="text-sm font-medium">{shortcut.action}</span>
-              <kbd className="pointer-events-none inline-flex h-6 select-none items-center gap-1 rounded border bg-background px-2.5 font-mono text-[10px] font-medium text-muted-foreground shadow-sm opacity-100">
-                {shortcut.key}
-              </kbd>
-            </div>
+        <ul className="divide-y">
+          {shortcuts.map(([keys, action]) => (
+            <li key={keys} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+              {action}
+              <Keys>{keys}</Keys>
+            </li>
           ))}
-        </div>
+        </ul>
       </DialogContent>
     </Dialog>
   )

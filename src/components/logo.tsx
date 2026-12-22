@@ -1,26 +1,9 @@
-"use client"
-
-import Image from "next/image"
 import { cn } from "@/lib/utils"
 
-interface LogoProps {
-  size?: number
-  className?: string
-}
-
-export function Logo({ size = 32, className }: LogoProps) {
+export function Logo({ size = 32, className }: { size?: number; className?: string }) {
   return (
-    <div 
-      className={cn("relative shrink-0 overflow-hidden rounded-lg", className)}
-      style={{ width: size, height: size }}
-    >
-      <Image
-        src="/logo.png"
-        alt="Karpa Logo"
-        fill
-        className="object-contain"
-        priority
-      />
-    </div>
+    <svg viewBox="0 0 40 40" width={size} height={size} fill="currentColor" aria-hidden="true" className={cn("shrink-0", className)}>
+      <path d="M8 5h24a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5h-4l-2.5-9a6 6 0 1 0-7 0L16 33h-4l-7 6v-6a5 5 0 0 1-2-4V10a5 5 0 0 1 5-5Z" />
+    </svg>
   )
 }
