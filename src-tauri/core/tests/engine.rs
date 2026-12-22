@@ -145,7 +145,10 @@ async fn run(
 }
 
 fn user_text(body: &Value) -> String {
-    body["messages"][1]["content"].as_str().unwrap().to_owned()
+    let content = body["messages"][1]["content"].as_str().unwrap();
+    let (task, text) = content.split_once("\n\n").unwrap();
+    assert_eq!(task, "Translate this text into Turkish:");
+    text.to_owned()
 }
 
 fn stream(text: &str) -> Reply {
@@ -217,6 +220,21 @@ async fn drops_temperature_when_the_model_refuses_it() {
         } else {
             stream("Selam")
         }
+    })
+    .await;
+    let (result, _, _) = run(&server.config(), &request("Hi there", None)).await;
+    assert_eq!(result.unwrap().text, "Selam");
+    assert_eq!(server.count(), 2);
+}
+
+#[tokio::test]
+async fn skips_reasoning_unless_the_server_refuses() {
+    let server = Server::start(|_, body| match body.get("reasoning_effort") {
+        Some(effort) => {
+            assert_eq!(effort, "none");
+            Reply::Json(400, json!({ "error": { "message": "Invalid reasoning_effort" } }))
+        }
+        None => stream("Selam"),
     })
     .await;
     let (result, _, _) = run(&server.config(), &request("Hi there", None)).await;

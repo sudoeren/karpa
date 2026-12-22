@@ -270,8 +270,13 @@ impl Session<'_> {
 
     async fn send(&self, system: &str, user: &str) -> Result<Response> {
         let mut temperature = Some(self.temperature);
+        let mut skip_reasoning = self.config.can_skip_reasoning();
+        let user = prompt::user(self.style.target_language, user);
         loop {
-            let body = self.config.chat_body(system, user, temperature);
+            let mut body = self.config.chat_body(system, &user, temperature);
+            if skip_reasoning {
+                body["reasoning_effort"] = "none".into();
+            }
             let request = client(self.config).post(self.config.chat_url()?).json(&body);
             match check(with_headers(request, self.config).send().await?).await {
                 // Some newer models only accept their default temperature.
@@ -281,6 +286,13 @@ impl Session<'_> {
                         && error.detail.to_lowercase().contains("temperature") =>
                 {
                     temperature = None;
+                }
+                Err(error)
+                    if skip_reasoning
+                        && error.code == ErrorCode::Rejected
+                        && error.detail.to_lowercase().contains("reasoning") =>
+                {
+                    skip_reasoning = false;
                 }
                 result => return result,
             }

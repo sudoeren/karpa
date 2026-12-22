@@ -188,6 +188,12 @@ impl EngineConfig {
         Ok(())
     }
 
+    /// Reasoning makes local models many times slower and no better at
+    /// translating. LM Studio and Ollama let a request turn it off.
+    pub(crate) fn can_skip_reasoning(&self) -> bool {
+        matches!(self.provider, Provider::LmStudio | Provider::Ollama)
+    }
+
     /// `temperature` is optional because some newer models refuse it.
     pub fn chat_body(&self, system: &str, user: &str, temperature: Option<f32>) -> Value {
         let mut body = match self.provider {
