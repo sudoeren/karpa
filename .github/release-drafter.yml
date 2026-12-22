@@ -21,7 +21,7 @@ categories:
     labels: ["chore", "dependencies", "ci", "refactor"]
   - title: "🤖 Models & Languages"
     labels: ["model", "language"]
-change-template: "- $TITLE (#$NUMBER) @$AUTHOR"
+change-template: "- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS"
 exclude-labels: ["skip-changelog"]
 template: |
   ## Changes
