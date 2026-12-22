@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:7250 {
+	root * /srv
+	encode
+	try_files {path} {path}.html
+	file_server
+
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}

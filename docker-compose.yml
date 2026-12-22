@@ -5,9 +5,6 @@ services:
       dockerfile: Dockerfile
     ports:
       - "7250:7250"
-    environment:
-      - NODE_ENV=production
-      - LM_STUDIO_URL=http://host.docker.internal:1234/v1/chat/completions
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

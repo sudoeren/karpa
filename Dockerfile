@@ -13,25 +13,12 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-# Production stage
-FROM node:26-slim AS runner
+# Production stage: static files only, nothing is downloaded at startup
+FROM caddy:2-alpine
 
-WORKDIR /app
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/out /srv
 
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV PORT=7250
-
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-COPY --from=builder /app/out ./out
-COPY --from=builder /app/public ./public
-
-RUN chown -R nextjs:nodejs /app
-
-USER nextjs
+USER nobody
 
 EXPOSE 7250
-
-CMD ["npx", "serve", "out", "-l", "7250", "--single", "--no-clipboard"]
